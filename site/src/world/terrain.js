@@ -144,6 +144,20 @@ function roadBlend(x, z) {
   return smoothstep(0.06, 0.8, v);
 }
 
+/** Raw road influence 0..1 at a world point (0 away from roads). Keeps trees off the verge. */
+export function roadInfluenceAt(x, z) {
+  if (!field) return 0;
+  const r = field.res, c = field.cell;
+  const gx = (x + WORLD_SIZE / 2) / c;
+  const gz = (z + WORLD_SIZE / 2) / c;
+  const x0 = Math.floor(gx), z0 = Math.floor(gz);
+  if (x0 < 0 || z0 < 0 || x0 >= r - 1 || z0 >= r - 1) return 0;
+  const fx = gx - x0, fz = gz - z0;
+  const i = z0 * r + x0;
+  return field.inf[i] * (1 - fx) * (1 - fz) + field.inf[i + 1] * fx * (1 - fz) +
+         field.inf[i + r] * (1 - fx) * fz + field.inf[i + r + 1] * fx * fz;
+}
+
 function roadHeight(x, z) {
   const r = field.res, c = field.cell;
   const gx = Math.min(r - 1.001, Math.max(0, (x + WORLD_SIZE / 2) / c));
@@ -173,15 +187,24 @@ export function normalAt(x, z, out) {
 // ---- vertex colouring ----------------------------------------------------
 const COL_ROCK = new THREE.Color("#7d7468");
 const COL_GRASS = new THREE.Color("#5f7f43");
+const COL_MEADOW = new THREE.Color("#7f9a50");
+const COL_FOREST = new THREE.Color("#44592f");
 const COL_DRY = new THREE.Color("#8a8a4e");
+const COL_SOIL = new THREE.Color("#6e5a40");
 const COL_SNOW = new THREE.Color("#e6ecf2");
 export function colorAt(h, ny, x, z, out) {
-  out.copy(COL_GRASS);
-  out.lerp(COL_DRY, vnoise(x / 90, z / 90, seed + 40));
+  // ground cover: forest floor under the trees, open meadows between them
+  const cover = vnoise(x / 150, z / 150, seed + 42);
+  out.copy(COL_FOREST).lerp(COL_MEADOW, smoothstep(0.38, 0.62, cover));
+  out.lerp(COL_GRASS, 0.25);
+  // dry, sun-bleached patches
+  out.lerp(COL_DRY, smoothstep(0.5, 0.75, vnoise(x / 90, z / 90, seed + 40)) * 0.45);
+  // bare soil in the low valleys
+  out.lerp(COL_SOIL, smoothstep(9, 2, h) * 0.35);
   if (ny < 0.72) out.lerp(COL_ROCK, smoothstep(0.72, 0.5, ny));
   if (h > 150) out.lerp(COL_SNOW, smoothstep(150, 195, h) * smoothstep(0.5, 0.75, ny));
-  // subtle brightness noise
-  const v = 0.92 + vnoise(x / 23, z / 23, seed + 41) * 0.16;
+  // fine and mid-scale brightness variation
+  const v = 0.9 + vnoise(x / 23, z / 23, seed + 41) * 0.12 + vnoise(x / 7, z / 7, seed + 43) * 0.06;
   out.multiplyScalar(v);
   return out;
 }

@@ -5,13 +5,32 @@ listed here instead of being silently shipped as "done".
 
 ## Blocking decision
 
-1. **HTTP request count is 45, the spec cap is 22.** Breakdown: 35 files on the
-   boot path (`index.html`, `style.css`, the manifest, 31 `src/` modules, and two
-   three.js core files), plus 10 lazy post-processing addons. The count grew
-   through M4–M6; the M1 measurement was ~17. Options: (a) bundle `src/` into one
-   or a few files with a build step (changes the no-build workflow), (b) merge
+1. **HTTP request count is 50 on mid/high and 40 on low; the spec cap is 22.**
+   Breakdown (M8 measurement by static import walk): `index.html`, `style.css`,
+   the manifest, 47 module files including `three.module.js` and `three.core.js`,
+   of which 10 are postprocessing addons that load only on mid/high. The count
+   grew through M4–M8; the M1 measurement was ~17. Options: (a) bundle `src/` into
+   one or a few files with a build step (changes the no-build workflow), (b) merge
    modules, (c) accept the overrun and record the cap as changed. Gzip is fine
-   (503 KB against 1 800 KB). **Needs your call.**
+   (498 KiB against 1 800 KiB). **Needs your call.**
+
+## Added in M8 — check these first
+
+- **M8-1. Clouds and sun glow.** The cloud layer was tuned blind. Check that the
+  sky looks overcast rather than patchy, and that the sun glow is not too strong.
+  The shader falls back to the plain gradient if it fails to compile; look for
+  `shader disabled:` in the console.
+- **M8-2. Vegetation mix.** Conifers appear above 35 m, broadleaf below, and
+  shrubs everywhere. Densities and colours are unchecked on a GPU. Caps are in
+  CONTRACTS.md.
+- **M8-3. Road verge.** Vegetation stops at road influence 0.2 (about 12 m from the
+  centreline). Check that trees don't crowd the verge or overhang the road.
+- **M8-4. Gravel shoulders.** They are placed on the flattened road plateau. Check
+  that they don't sink into the terrain or show a seam at the kerb.
+- **M8-5. Ground cover palette.** Forest floor, meadow, dry patches and valley soil
+  are new. Check them against the golden-hour reference.
+- **M8-6. Triangle margin on low.** One-frame sample is 146k of 180k. Walking through
+  dense chunks may go higher. Check with `?q=low` in the selftest.
 
 ## Added in M7 — check these first
 
@@ -24,7 +43,7 @@ listed here instead of being silently shipped as "done".
 - **M7-3. Grade shader on a GPU.** The runtime guard compiles the shader and drops
   the grade on failure, so the scene won't go black. The stub GL cannot compile
   GLSL, so the guard itself has only been tested with a fake context. Check the
-  console for `colour grade disabled`.
+  console for `shader disabled:`.
 - **M7-4. Rotation feel.** The camera re-fits right after a rotation, with no
   animation. Check that the first frame after a rotate doesn't jump.
 - **M7-5. Rotate prompt.** Shown only on touch devices held upright, and it can be

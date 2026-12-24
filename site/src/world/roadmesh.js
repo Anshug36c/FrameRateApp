@@ -17,9 +17,13 @@ export function addRoadMeshes(scene, roads, { wet = false } = {}) {
     color: "#9a958a", roughness: 0.9, metalness: 0,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
-  const names = ["road", "edgeL", "edgeR", "dash", "kerbR", "kerbL"];
+  const shoulderMat = new THREE.MeshStandardMaterial({
+    color: "#7d7466", roughness: 0.97, metalness: 0,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  });
+  const names = ["road", "edgeL", "edgeR", "dash", "kerbR", "kerbL", "shoulder"];
   roads.geometries.forEach((g, i) => {
-    const mat = i === 0 ? roadMat : i === 4 || i === 5 ? kerbMat : markMat;
+    const mat = i === 0 ? roadMat : i === 6 ? shoulderMat : i === 4 || i === 5 ? kerbMat : markMat;
     const mesh = new THREE.Mesh(g, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false; // ground-level geometry never casts

@@ -1,3 +1,4 @@
+import { shaderCompiles } from "./glcheck.js";
 // Colour grade (M7, fx bit 8): a display-space pass after the output stage.
 // Warm highlights and cool shadows (golden-hour split tone), a soft S-curve for
 // contrast, and a gentle vignette. Uniforms are tunable from the console:
@@ -39,37 +40,7 @@ export const GRADE_SHADER = {
     }`,
 };
 
-// Runtime guard: compile the grade shader on the live context before using it.
-// A GLSL error would otherwise leave the post pass black. The prefixes mirror what
-// three.js adds for GLSL 3 ShaderMaterials, so this checks the same source.
-const VS_PREFIX = `#version 300 es
-precision highp float;
-#define attribute in
-#define varying out
-#define texture2D texture
-uniform mat4 modelViewMatrix;
-uniform mat4 projectionMatrix;
-in vec3 position;
-in vec2 uv;
-`;
-const FS_PREFIX = `#version 300 es
-precision highp float;
-#define varying in
-#define texture2D texture
-out highp vec4 pc_fragColor;
-#define gl_FragColor pc_fragColor
-`;
-
+// Runtime guard for this shader (see glcheck.js).
 export function gradeCompiles(gl) {
-  const compile = (type, src) => {
-    const sh = gl.createShader(type);
-    gl.shaderSource(sh, src);
-    gl.compileShader(sh);
-    const good = !!gl.getShaderParameter(sh, gl.COMPILE_STATUS);
-    if (!good) console.warn("colour grade disabled:", gl.getShaderInfoLog(sh));
-    gl.deleteShader(sh);
-    return good;
-  };
-  return compile(gl.VERTEX_SHADER, VS_PREFIX + GRADE_SHADER.vertexShader)
-    && compile(gl.FRAGMENT_SHADER, FS_PREFIX + GRADE_SHADER.fragmentShader);
+  return shaderCompiles(gl, GRADE_SHADER.vertexShader, GRADE_SHADER.fragmentShader);
 }

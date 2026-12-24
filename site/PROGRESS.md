@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last status block: 2026-12-24 · build `m7.0` · branch `arena/583f0adc-framerateapp`
+Last status block: 2026-12-24 · build `m8.0` · branch `arena/01f6d28b-framerateapp`
 
 ## Milestones
 
@@ -133,6 +133,29 @@ The original build-spec file (`gh-pages-3d-driving-game-prompt.md`) is no
 longer on disk in this workspace. M5 was built from the scope recorded in the
 build notes (traffic, HUD/menus, touch, economy), not from the spec's written
 M5 acceptance numbers. Re-check those against the spec before calling M5 done.
+
+## M8 — environment (in progress, not yet merged)
+
+- [x] ground cover palette in `colorAt` (forest floor, meadow, dry patches, valley soil)
+- [x] `roadInfluenceAt` export; vegetation clears the road verge
+- [x] conifers, shrubs and a second broadleaf type in `props.js`; clumped forest mask
+- [x] gravel road shoulders (seventh road layer)
+- [x] cloud layer and wider sun glow in `sky.js`, with a fallback if the shader fails
+- [x] `glcheck.js`: shared shader-compile guard (`grade.js` delegates to it)
+- [x] node 94/94, DOM all pass, boot smoke all pass on six configurations, eslint clean
+- [ ] visual check on a real GPU (clouds, ground cover, vegetation mix) — not done
+- [ ] request count (50 on mid/high, 40 on low; cap 22) — blocking, not changed
+- [ ] Gradle wrapper for the Android build — not changed
+
+Measured in the jsdom boot run (one frame, default start position):
+
+| tier | draws (cap) | triangles (cap) |
+|------|-------------|-----------------|
+| high | 66 (320)    | 210k (1.2M)     |
+| mid  | 66 (220)    | 184k (500k)     |
+| low  | 47 (120)    | 146k (180k)     |
+
+Gzip of all shipped files: 498 KiB (cap 1 800 KiB).
 
 ## Next step (after M7)
 
