@@ -164,5 +164,7 @@ console.log("\n[4] props");
 
 await (await import("./vehicle-section.mjs")).runVehicleSection({ ok, THREE, terrain, road });
 
+await (await import("./m5-section.mjs")).runM5Section({ ok, THREE, road });
+
 console.log(`\n${fail === 0 ? "ALL PASS" : "FAILURES"}: ${pass} passed, ${fail} failed\n`);
 process.exit(fail === 0 ? 0 : 1);

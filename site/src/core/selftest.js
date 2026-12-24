@@ -3,6 +3,7 @@
 // rather than silently passing. Output: JSON verdict for selftest.html.
 import { buildHeightfield, heightHash, isReady } from "../world/terrain.js";
 import { vehicleChecks } from "./selftest-vehicle.js";
+import { m5Checks } from "./selftest-m5.js";
 
 const BUDGET = {
   high: { draws: 320, tris: 1.2e6 },
@@ -107,6 +108,7 @@ export async function runSelfTests(g) {
 
   // t7, t10–t15 — M4 vehicle, physics, camera and audio checks
   results.push(...vehicleChecks(g));
+  results.push(...m5Checks(g));
 
   // t8 — LOD switches with distance for the same chunk
   t("t8", "LOD level changes with distance", () => {

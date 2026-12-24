@@ -6,6 +6,7 @@ authoritative — callers may depend on them without reading the implementation.
 Flags (URL query): `?q=low|mid|high` tier override · `?cam=free|drive`
 camera mode (`drive`|`free`; legacy `cinematic` = `drive`) · `?stats=1` HUD ·
 `?auto=0` disables attract autopilot · `?audio=0` mutes engine audio ·
+`?traffic=0` no traffic · `?touch=1|0` force touch controls on/off ·
 (`?fx=` reserved for M6).
 
 ## src/core/loop.js
@@ -23,14 +24,19 @@ createInput({ canvas, onAction }) → {
   actions: { throttle, brake, steer, handbrake, nitro,
              camera, reset, pause },   // numbers 0..1 / -1..1, booleans
   look: { dx, dy, dragging, active },
-  update(),                            // call once per fixed step (gamepad)
-  consumeLook() → { dx, dy },          // drains pointer delta
+  update(),                            // gamepad poll + combine (once per fixed step)
+  consumeLook() → { dx, dy },          // drains pointer/touch drag delta
+  setVirtual(name, down),              // touch hold buttons: throttle|brake|steerLeft|steerRight|handbrake|nitro
+  tap(name),                           // touch edge buttons: camera|pause|reset|hud
   simulate(code, down),                // selftest hook — emits real handlers
   dispose()
 }
 ```
-`onAction(actionName, isDown)` fires for boolean edges (camera/reset/pause/hud…).
-Bindings live in KEY_MAP: WASD/arrows, Space, Shift, C, M, R, H, Esc.
+Sources (keyboard, gamepad, touch) are kept apart and combined on every change:
+pedals take the max, steering is a clamped sum. A touch button never cancels a
+held key. `onAction(name, isDown)` fires on press **and** release for edge
+actions (camera, reset, pause, hud, map): handlers must act only when `isDown`.
+(Before M5 the camera key toggled twice per press and H never fired.)
 
 ## src/core/diag.js
 ```js
@@ -121,6 +127,98 @@ All procedural: detuned oscillators + lowpass, filtered noise for skid/wind.
 vehicleChecks(game) → [{id,label,pass,detail}]   // t7, t10–t15
 ```
 
+## src/core/economy.js
+```js
+createEconomy({ storage?, key? }) → {       // storage defaults to localStorage
+  credits, stats:{km,bumps,nearMisses,driftSec,bestKmh}, selected, earnPerMetre,
+  owns(id), adjust(amount) → credits,      // charge floors at 0
+  addDistance(metres),                     // 1 cr per 20 m of human driving
+  event(kind, value?) → credits,           // "nearMiss" +15 · "drift" +1/s · "bump" −20 · "speed"
+  buy(profile) → {ok, reason},             // reason: "owned" | "need N cr" | "bought"
+  select(id) → {ok, reason},               // reason: "locked" | "selected"
+  save(force?) → boolean,                  // writes only when dirty
+  reset(), snapshot()
+}
+sanitize(raw) → save        // coerces any JSON; never throws
+priceOf(profile) → cr       // by class: super 2500 · gt 1200 · muscle 900 · truck/van 700 · suv 800
+```
+Save key `valemoor.save`, version 1. Unknown ids and bad numbers are dropped.
+
+## src/game/driver.js
+```js
+createDriver({ scene, roads, heightAt, economy, autoOn?, profileId? }) → {
+  car, profile, assembly, spawn:{x,z,h}, attract,
+  autopilot: boolean,                 // true while the autopilot is driving
+  autopilotEnabled: boolean,          // user toggle
+  setAutopilot(on), setProfile(id) → profile,   // garage swap: keeps place, zero speed
+  placeAt(x, z, h?), reset(onReset),
+  step(dt, actions, human, camMode) → drive    // physics + mesh + economy tally
+}
+```
+Owns the player car. Disposes geometry and materials of the previous model on swap.
+
+## src/vehicle/traffic.js
+```js
+LANE_OFFSET = 2.1                       // m from centreline (road half-width 4.2)
+buildLanes(centreline) → [lane0, lane1] // lane0 = loop direction, lane1 = reverse
+createTraffic({ scene, centreline, count, seed, start }) → {
+  cars[], count,
+  update(dt, playerCar, humanDriving) → { bumps, nearMisses },
+  stats() → { count, finite, minGap },  dispose()
+}
+```
+Kinematic cars on the two lanes with car-following (slows within 25 m of a
+leader). A bump shoves the player (`vLat ±2.5`, `vLong ×0.85`) and is reported;
+near-misses count only when `humanDriving`. Cars farther than 450 m from the
+player recycle to a free slot ≥220 m ahead of the player.
+
+## src/game/events.js
+```js
+reportTraffic(result, humanDriving, economy, hud)   // bumps → penalty + toast, near-misses → reward + toast
+TOAST = { bump, nearMiss }
+```
+
+## src/game/sound.js
+```js
+createSound({ enabled }) → { engine, on, set(v), setPaused(p) }
+```
+Engine sound is muted while the menu is open and starts on the first gesture.
+
+## src/ui/hud.js
+```js
+createHud(doc?) → { el, update({kmh,gear,reverse,rpm,mode,credits}), toast(text, kind), setVisible(on) }
+fmtKmh(v), fmtGear(g, reverse), fmtCredits(n), rpmFrac(rpm)     // pure, node-tested
+```
+Bottom-right panel (`#drive-hud`) and top-centre toasts (max 4, 2.2 s each).
+DOM is written only when a value changes.
+
+## src/ui/menu.js
+```js
+createMenu({ doc?, economy, driver, options }) → {
+  el, isOpen, open(), close(), toggle(), escape(),   // escape(): garage → main, else toggle
+}
+// options() → { camMode, autopilot, audio, onCamera(), onAutopilot(), onAudio() }
+```
+Pause menu: Resume · Garage (12 cars, buy/select) · camera · autopilot · engine sound.
+The simulation is paused while open.
+
+## src/ui/touch.js
+```js
+touchWanted(search, coarse) → boolean   // ?touch=1 on, ?touch=0 off, else coarse pointer
+createTouch({ doc?, input, search? }) → { el, setVisible(on), visible }
+```
+Hold buttons: ◀ ▶ BRAKE GAS HAND NITRO. Tap buttons: CAM MENU.
+
+## src/world/roadmesh.js
+```js
+addRoadMeshes(scene, roads)    // six layers, one draw call each
+```
+
+## src/core/selftest-m5.js
+```js
+m5Checks(game) → [{id,label,pass,detail}]     // t16 traffic, t17 economy, t18 menu, t19 touch channel, t20 garage swap
+```
+
 ## src/core/selftest.js
 (Vehicle checks are delegated to `selftest-vehicle.js`.)
 ```js
@@ -199,14 +297,13 @@ createProps({ scene, tier }) → { counts:{trees,rocks}, meshes:[] }
 ## src/main.js (entry)
 Boots the scene, exposes `window.__game`:
 ```js
-{ BUILD, tier, scene, camera, renderer, loop, chunks, roads, props,
-  sky, input, diag, camState, car, assembly, attract, audio, profile, spawn,
-  phys: { createCar, stepCar, resetCar, alignCar },
-  step(n), tick(n),   // n × (update + render) / n × update — selftest
-  teleport(x, z) }    // respawn car at (x,z) + camera + chunk rebuild — selftest
+{ BUILD, tier, scene, camera, renderer, loop, chunks, roads, props, sky, input,
+  diag, camState, sound, economy, traffic, hud, menu, touch,
+  driver, car, assembly, profile, attract, spawn,      // getters follow the live driver
+  step(n), tick(n), teleport(x, z) }
 ```
-Persists camera mode at `localStorage["valemoor.cam"]`. Fixed step 1/60 s;
-the car integrates at 240 Hz inside each step. Attract autopilot drives until
-the first human input and resumes after 4 s idle (`?auto=0` disables).
-If `window.__SELFTEST__` is set (selftest.html), runs the suite and writes
-JSON into `#out`, sets `document.title` to PASS/FAIL.
+Fixed step 1/60 s; the car integrates at 240 Hz inside each step. The attract
+autopilot drives until the first human input and resumes after 4 s idle. While
+the menu is open the simulation, traffic and engine sound are paused.
+Persists camera mode at `localStorage["valemoor.cam"]`. If `window.__SELFTEST__`
+is set (selftest.html), runs the suite and writes JSON into `#out`.

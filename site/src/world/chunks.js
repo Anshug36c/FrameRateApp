@@ -63,7 +63,6 @@ function buildGeometry(cx, cz, seg) {
 
 export function createChunks({ scene, material, tier, seed }) {
   const radius = tier === "high" ? 4 : 3;
-  const maxLoaded = (2 * radius + 1) ** 2 + 6;
   const chunks = new Map(); // key "cx,cz" → { mesh, level }
   const queue = [];
   const queued = new Set();

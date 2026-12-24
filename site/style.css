@@ -43,3 +43,79 @@ canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
   .card h1 { font-size: 30px; }
   #disclaimer { font-size: 9px; }
 }
+
+/* ---- M5: driving HUD, toasts, pause menu / garage, touch controls ---------- */
+.hidden { display: none !important; }
+
+#drive-hud {
+  position: fixed; right: 14px; bottom: 34px; z-index: 12; pointer-events: none;
+  min-width: 168px; padding: 10px 14px 9px; text-align: right;
+  background: rgba(5, 8, 11, 0.7); border: 1px solid #232c36; border-radius: 10px;
+  font-family: var(--mono);
+}
+#drive-hud .speed { line-height: 1; }
+#drive-hud .speed span { font-size: 46px; font-weight: 700; letter-spacing: -0.02em; }
+#drive-hud .speed small { display: block; margin-top: 3px; font-size: 11px; color: var(--dim); letter-spacing: 0.12em; }
+#drive-hud .row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+#drive-hud .gear { font-size: 20px; font-weight: 700; color: var(--accent); min-width: 18px; text-align: center; }
+#drive-hud .rpm { width: 110px; height: 6px; background: #1e262f; border-radius: 3px; overflow: hidden; }
+#drive-hud .rpm i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7ee2a8, #ffb454 75%, #ff5a4a); }
+#drive-hud .meta { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; }
+
+#toasts {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 13;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+}
+.toast {
+  padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 600;
+  background: rgba(5, 8, 11, 0.82); border: 1px solid #2c3742; white-space: nowrap;
+  animation: toast-in 0.18s ease-out;
+}
+.toast.good { color: #7ee2a8; border-color: #2e5a43; }
+.toast.bad { color: #ff9a8a; border-color: #6a3a33; }
+.toast.info { color: var(--fg); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+#menu.overlay { background: rgba(4, 6, 8, 0.72); backdrop-filter: blur(3px); }
+#menu .panel {
+  width: min(92vw, 520px); max-height: 88vh; overflow: auto; padding: 22px 24px;
+  background: #0f151c; border: 1px solid #2a3440; border-radius: 12px;
+}
+#menu h2 { font-size: 22px; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 14px; }
+#menu h3 { font-size: 16px; letter-spacing: 0.08em; }
+#menu button {
+  display: block; width: 100%; margin-top: 8px; padding: 11px 14px; text-align: left;
+  font: inherit; font-size: 14px; color: var(--fg); background: #17202a;
+  border: 1px solid #2a3440; border-radius: 7px; cursor: pointer;
+}
+#menu button:hover, #menu button:focus-visible { border-color: var(--accent); outline: none; }
+#menu kbd { float: right; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.garage-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.garage-head button { width: auto; margin: 0; padding: 7px 12px; }
+.wallet { color: var(--accent); font-family: var(--mono); font-size: 13px; margin: 10px 0 4px; }
+.cars { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cars .car { margin-top: 0; }
+.car-name { display: block; font-weight: 600; }
+.car-meta { display: block; margin-top: 3px; font-size: 12px; color: var(--dim); }
+.car.selected { border-color: var(--accent); }
+.car.locked .car-name { opacity: 0.6; }
+.status { min-height: 18px; margin-top: 10px; font-size: 13px; color: var(--dim); }
+
+#touch { position: fixed; inset: 0; z-index: 15; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#touch .tgroup { position: absolute; bottom: 14px; display: flex; gap: 10px; pointer-events: none; }
+#touch .left { left: 12px; }
+#touch .right { right: 12px; flex-wrap: wrap; justify-content: flex-end; max-width: 60vw; }
+#touch .top { top: 10px; right: 12px; bottom: auto; }
+.tbtn {
+  pointer-events: auto; touch-action: none; width: 74px; height: 74px; border-radius: 50%;
+  border: 2px solid rgba(232, 234, 237, 0.35); background: rgba(12, 16, 21, 0.55);
+  color: var(--fg); font: 700 12px var(--mono); letter-spacing: 0.04em; cursor: pointer;
+}
+.tbtn.on { background: rgba(255, 180, 84, 0.35); border-color: var(--accent); }
+.tbtn.t-gas { width: 92px; height: 92px; }
+.tbtn.t-cam, .tbtn.t-menu { width: 58px; height: 58px; font-size: 10px; }
+@media (max-width: 640px) {
+  #drive-hud { min-width: 0; right: 8px; bottom: 98px; padding: 6px 10px; }
+  #drive-hud .speed span { font-size: 34px; }
+  #drive-hud .rpm { width: 80px; }
+}
