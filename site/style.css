@@ -1,0 +1,45 @@
+:root {
+  --bg: #0b0e12;
+  --fg: #e8eaed;
+  --dim: #9aa3ad;
+  --accent: #ffb454;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); }
+body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+.overlay {
+  position: fixed; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(120% 90% at 50% 30%, #16202b 0%, var(--bg) 70%);
+}
+.overlay.hidden { display: none; }
+.card { text-align: center; padding: 32px 40px; max-width: 460px; }
+.card h1 { font-size: 42px; letter-spacing: 0.34em; font-weight: 700; margin-left: 0.34em; }
+.card h2 { font-size: 22px; margin-bottom: 10px; }
+.card .tag { color: var(--dim); font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; margin-top: 8px; }
+.card .hint { color: var(--dim); font-size: 13px; margin-top: 14px; line-height: 1.5; }
+#load-stage { margin-top: 26px; font-family: var(--mono); font-size: 12px; color: var(--dim); min-height: 16px; }
+.bar { margin-top: 10px; height: 3px; background: #1e262f; border-radius: 2px; overflow: hidden; }
+#load-bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.18s ease; }
+
+#hud {
+  position: fixed; top: 10px; left: 10px; z-index: 10;
+  background: rgba(5, 8, 11, 0.72); border: 1px solid #232c36; border-radius: 8px;
+  padding: 8px 10px; pointer-events: none;
+}
+#hud.hidden { display: none; }
+#stats { font-family: var(--mono); font-size: 11px; line-height: 1.55; color: #b9e5c8; white-space: pre; }
+
+#disclaimer {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 5;
+  padding: 6px 14px; font-size: 10.5px; line-height: 1.45; color: rgba(232, 234, 237, 0.55);
+  background: linear-gradient(transparent, rgba(4, 6, 8, 0.75));
+  pointer-events: none; text-align: center;
+}
+@media (max-width: 640px) {
+  .card h1 { font-size: 30px; }
+  #disclaimer { font-size: 9px; }
+}

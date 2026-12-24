@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VALEMOOR — page not found</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { background:#0b0e12; color:#e8eaed; font-family:system-ui,sans-serif;
+         display:flex; align-items:center; justify-content:center; height:100vh; text-align:center; }
+  a { color:#ffb454; }
+</style>
+</head>
+<body>
+<div>
+  <h1>404</h1>
+  <p>This site has no sub-pages — the game lives at the root.</p>
+  <p><a id="home" href="./">Back to the game</a></p>
+</div>
+<script>
+// Project pages are served from /<user>/<repo>/, and a deep 404 URL resolves
+// relative links against the wrong directory. Walk up until index.html answers.
+(function () {
+  var link = document.getElementById("home");
+  var depth = location.pathname.split("/").filter(Boolean).length;
+  var i = 1;
+  function tryNext() {
+    if (i > Math.min(depth, 6)) return; // keep the static link as fallback
+    var prefix = "../".repeat(i);
+    fetch(prefix + "index.html", { method: "HEAD" }).then(function (r) {
+      if (r.ok) { link.href = prefix; location.replace(prefix); }
+      else { i++; tryNext(); }
+    }).catch(function () { i++; tryNext(); });
+  }
+  tryNext();
+})();
+</script>
+</body>
+</html>

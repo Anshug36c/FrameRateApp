@@ -1,0 +1,19 @@
+{
+  "name": "VALEMOOR — Open-World Driving Sandbox",
+  "short_name": "VALEMOOR",
+  "description": "Original open-world 3D driving sandbox. All assets generated in code.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0e12",
+  "theme_color": "#0b0e12",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='22' fill='%230b0e12'/%3E%3Cpath d='M20 84 L52 34 L74 62 L94 44 L108 84 Z' fill='%23ffb454'/%3E%3Crect x='20' y='90' width='88' height='7' fill='%233d4a57'/%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
