@@ -44,7 +44,7 @@ export function createRenderer(canvas, tier) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft was removed in r18x; shadow.radius softens it
   renderer.shadowMap.autoUpdate = true;
   renderer.setClearColor(0x0b0e12, 1);
 

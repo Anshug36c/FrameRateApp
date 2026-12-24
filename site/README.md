@@ -1,6 +1,6 @@
 # VALEMOOR
 
-Original open-world 3D driving sandbox for the browser — M1–M5 of the build
+Original open-world 3D driving sandbox for the browser — M1–M5, plus part of M6 (post FX) of the build
 spec (`gh-pages-3d-driving-game-prompt.md`): renderer + procedural sky/IBL,
 streaming terrain with erosion, a banked road network, instanced vegetation,
 a procedural car (12 fleet profiles, 240 Hz arcade physics, chase camera,
@@ -52,6 +52,7 @@ relative — do not introduce a leading `/`.
 | `?audio=0` | mute the procedural engine audio |
 | `?stats=1` | performance HUD (fps, frame p50/p95, draw calls, chunks) |
 | `?traffic=0` | no traffic cars |
+| `?fx=N` | post FX bitmask: 1 bloom (implies composer), 2 composer path (HDR, MSAA), 4 wet road. Default 7 on mid/high, 0 on low |
 | `?touch=1` / `?touch=0` | force on-screen touch controls on or off (default: on for touch screens) |
 
 Keys: `W`/`↑` throttle · `S`/`↓` brake/reverse · `A`/`D` steer · `Space`
@@ -87,11 +88,13 @@ site/            the entire static game (uploaded to Pages as-is)
   UNVERIFIED.md  what needs human eyes, deferred to which milestone
 ```
 
-## Known limitations (M1–M5)
+## Known limitations (M1–M6)
 
-No post FX or weather yet (M6); single shadow cascade; uniform fog. Traffic is
+Post FX is bloom, MSAA and a wet road only (M6). Single shadow cascade; uniform fog; no weather or time of day. Traffic is
 kinematic and drawn without wheels. Handling, sound and economy balance are
 tuned by numbers, not by driving. See `UNVERIFIED.md` for the full list.
 
-Node tests: `node site/test/node-test.mjs`. UI tests need jsdom outside the repo:
-`npm i --prefix /tmp/domtest jsdom@24 && NODE_PATH=/tmp/domtest/node_modules node site/test/dom-smoke.mjs`.
+Node tests: `node site/test/node-test.mjs`. UI and boot tests need jsdom outside the repo:
+`npm i --prefix /tmp/domtest jsdom@24`, then
+`NODE_PATH=/tmp/domtest/node_modules node site/test/dom-smoke.mjs` (UI) and
+`NODE_PATH=/tmp/domtest/node_modules node --import ./site/test/boot-register.mjs site/test/boot-smoke.mjs` (boots the real `main.js` against a stub WebGL 2; set `BOOT_QS="?q=low"` to test another variant).

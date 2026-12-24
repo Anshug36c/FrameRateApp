@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last status block: 2026-12-24 · build `m5.1` · branch `arena/583f0adc-framerateapp`
+Last status block: 2026-12-24 · build `m6.0` · branch `arena/583f0adc-framerateapp`
 
 ## Milestones
 
@@ -18,21 +18,29 @@ Last status block: 2026-12-24 · build `m5.1` · branch `arena/583f0adc-framerat
       pause menu + garage (12 cars, buy/select), economy (credits, persisted
       to localStorage), on-screen touch controls (phones/tablets)
 
+- [~] **M6** (partial) post FX behind `?fx=`: HDR composer with 4× MSAA on
+      mid/high, unreal bloom (lazy-loaded addon), ACES/sRGB output pass, wet
+      road material, `PCFShadowMap` (the removed PCFSoft fell back with a warning on
+      every boot). Not done: height fog, two-cascade CSM, SSAO, time-of-day,
+      Worker chunks (see Deviations and Next step).
+
 ## Verification
 
 | Check | Result |
 |---|---|
 | `node --check` on every module and test | PASS |
 | ESLint `no-undef`, `no-unreachable`, `no-redeclare` over src + test | clean |
-| `node site/test/node-test.mjs` | ALL PASS — 67 assertions (terrain/roads/chunks/props 22 · vehicle 23 · M5 22) |
-| `NODE_PATH=… node site/test/dom-smoke.mjs` (jsdom) | ALL PASS — 53 checks: 48 UI-module interactions + 5 M5 selftests |
-| Vehicle selftests t7, t10–t15 via `vehicleChecks()` | PASS (7/7) |
-| Traffic 10 min, 10 cars, same-lane min gap | 40 m, no overlaps, finite |
-| Bump / near-miss / cooldown / autopilot-not-rewarded | PASS (node) |
-| Economy save round-trip, corrupt save, sanitize, credit floor | PASS |
-| Garage swap keeps place, zero speed, no scene leak | PASS |
-| Module line cap (≤300) | max 290 (`main.js`) |
-| Preview server serves all M5 modules | 200 |
+| `node site/test/node-test.mjs` | ALL PASS — 67 assertions |
+| `NODE_PATH=… node site/test/dom-smoke.mjs` (jsdom) | ALL PASS — 53 checks |
+| `NODE_PATH=… node --import ./site/test/boot-register.mjs site/test/boot-smoke.mjs` | ALL PASS — **real `main.js` boots** against a stub WebGL 2; 10 checks |
+| Boot variants `?q=low` · `?q=mid&fx=0` · `?q=mid&fx=5` · `?q=high&fx=1` | ALL PASS each (composer on/off, wet on/off) |
+| Module line cap (≤300) | max 298 (`main.js`) |
+| Gzip payload, boot path + post addons | 503 KB (cap 1 800 KB) |
+| HTTP requests | **45** (35 boot-path + 10 lazy post addons) vs spec cap 22 — OVER, see UNVERIFIED #1 |
+
+Stub-GL boot smoke catches wiring, import and runtime errors through the real
+three.js renderer, composer and render loop. It cannot judge pixels, GPU timings or
+shader correctness.
 
 **Not run here:** `main.js` boot itself (needs WebGL 2), `selftest.html` in a
 real browser, and any frame-time or draw-call number. The jsdom harness covers
@@ -52,19 +60,29 @@ the UI modules; the 3D path is only covered by the modules it imports.
   global pause action reopened it. Esc now goes through one path.
 - **Unused variables** removed from `chunks.js` (M2) and `traffic.js`.
 
+## Bugs found and fixed in M6
+
+- **`PCFSoftShadowMap` was removed in three r18x.** Every boot printed a warning and
+  fell back to PCF. Now `PCFShadowMap` with `shadow.radius` for the softness.
+- **Composer would have hidden draw counts.** Each composer pass resets
+  `renderer.info`, so `diag` would show only the last pass. `autoReset` is off
+  while the composer runs and one reset happens per frame.
+- **Bloom without the composer did nothing.** Bit 1 now implies the composer path.
+
 ## Deviations from the prompt spec (each also in UNVERIFIED.md)
 
 1. **One shadow cascade, not two** — three.js applies each light's shadow only
    to that light's own contribution; a real CSM needs onBeforeCompile work (M6).
-2. **FogExp2, not exponential-squared height fog** — uniform haze; height fog
-   lands with the M6 post pass.
+2. **FogExp2, not exponential-squared height fog** — uniform haze. Height fog is
+   still deferred (needs a material shader injection).
 3. **Chunk generation on the main thread** with a 6 ms/frame budget instead of
    a Worker; workers are an M6 option.
 4. **Program ceiling 18, not 14** — shadow depth programs add ~1 per casting
    material; counted separately in selftest t5 detail.
 5. **Docs live in `site/`, not repo root** — repo root belongs to the Android
    app; the game stays a self-contained folder for Pages upload.
-6. **MSAA instead of SMAA** for high/mid AA until the M6 post pipeline exists.
+6. **MSAA instead of SMAA** for high/mid AA. MSAA now sits on the composer's HDR
+   target (4×); SMAA is still not added (it needs more addon files).
 7. **Tyre stiffness ×4.5 (≈60–80 kN/rad per axle)** — at 15 kN/rad a 0.4 g
    corner needed ~20° of slip, so cars slid off the line.
 8. **Steering authority ∝ 1/(1+0.01·v²)** — keeps the actuator inside the
@@ -84,6 +102,12 @@ the UI modules; the 3D path is only covered by the modules it imports.
 15. **Touch is on-screen buttons only** (no virtual joystick): hold buttons for
     steer, gas, brake, handbrake, nitro; tap buttons for camera and menu. Drag on the
     canvas orbits the camera.
+16. **Post addons are lazy-loaded** with dynamic `import()` after frame 1 (10 files).
+    The boot path and the low tier do not wait for them. Cost: 10 extra requests.
+17. **Wet road is a material change, not a reflection pass.** Lower roughness plus
+    the sky env map, and a darker albedo. No planar or screen-space reflections.
+18. **Bloom threshold 0.88 on linear HDR**, strength 0.32, radius 0.45. Chosen
+    blind; tune by eye.
 
 ## Spec note
 
@@ -94,7 +118,14 @@ M5 acceptance numbers. Re-check those against the spec before calling M5 done.
 
 ## Next step
 
-M5 is complete. M6 (post FX: bloom, SMAA, SSAO, wet-road reflections, 2-cascade
-shadows, height fog, time-of-day) starts only on an explicit go. Before that, a
-human should run `selftest.html` in a desktop browser, drive the car, and try
-the garage and touch controls on a phone (see UNVERIFIED.md).
+M6 is partly done: post FX, wet road, PCF fix. Still open:
+
+- height fog (exp² with a height term) on terrain, road and prop materials
+- two-cascade CSM (three's `CSM` addon or a custom split)
+- SSAO and time-of-day presets
+- Worker chunk generation (optional in the spec)
+
+Blocking item before more features: the request count is 45, not 22. Decide
+whether to bundle the modules (a build step) or to accept the overrun. Then a
+human should open `selftest.html` and the game in a desktop browser, look at the
+golden-hour scene, and try the garage and touch controls on a phone (UNVERIFIED.md).

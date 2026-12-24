@@ -25,7 +25,7 @@ export function createShadows(sunLight, sunDir, tier) {
   sunLight.shadow.camera.bottom = -extent;
   sunLight.shadow.bias = -0.0004;
   sunLight.shadow.normalBias = 0.035;
-  sunLight.shadow.radius = 1.6; // PCFSoft blur
+  sunLight.shadow.radius = 1.6; // PCF blur radius (texels)
 
   // Precompute the light's basis for texel snapping (sun direction is fixed).
   const zAxis = sunDir.clone().normalize(); // light-space +Z points at the sun

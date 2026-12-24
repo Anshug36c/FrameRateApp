@@ -1,5 +1,5 @@
 // VALEMOOR entry point: boot sequence, scene wiring, main loop.
-// M5 scope: + traffic, driving HUD, pause menu/garage, economy, touch controls.
+// M5: traffic, HUD, menu/garage, economy, touch. M6: post FX behind ?fx= (lazy).
 import * as THREE from "three";
 import { createLoop } from "./core/loop.js";
 import { createInput } from "./core/input.js";
@@ -14,6 +14,7 @@ import { createChunks } from "./world/chunks.js";
 import { buildRoads } from "./world/roads.js";
 import { createProps } from "./world/props.js";
 import { addRoadMeshes } from "./world/roadmesh.js";
+import { parseFx, createPost, FX } from "./render/post.js";
 import { createDriver } from "./game/driver.js";
 import { createTraffic } from "./vehicle/traffic.js";
 import { createSound } from "./game/sound.js";
@@ -23,7 +24,7 @@ import { createMenu } from "./ui/menu.js";
 import { createTouch } from "./ui/touch.js";
 import { runSelfTests } from "./core/selftest.js";
 
-const BUILD = "m5.1";
+const BUILD = "m6.0";
 const SEED = 20261224;
 const TRAFFIC_BY_TIER = { high: 10, mid: 7, low: 4 };
 
@@ -94,7 +95,8 @@ async function boot() {
   });
   const chunks = createChunks({ scene, material: terrainMat, tier, seed: SEED });
 
-  addRoadMeshes(scene, roads);
+  const fxBits = parseFx(location.search, tier);
+  addRoadMeshes(scene, roads, { wet: !!(fxBits & FX.WET) });
 
   // ---- economy, player car, traffic (M4–M5) -------------------------------
   stage("Assembling vehicle…", 74);
@@ -161,7 +163,7 @@ async function boot() {
   diag.set("seed", getTerrainSeed());
   diag.set("vehicles", 1 + traffic.count);
   diag.set("flags", {
-    cam: camState.mode, q: params.get("q") || "auto",
+    cam: camState.mode, q: params.get("q") || "auto", fx: fxBits,
     auto: params.get("auto") !== "0" ? "on" : "off",
   });
 
@@ -223,12 +225,13 @@ async function boot() {
 
     diag.frame(performance.now() - tFrame);
     tFrame = performance.now();
-    renderer.render(scene, camera);
+    post ? post.render() : renderer.render(scene, camera);
     diag.set("chunks", chunks.stats());
     const car = driver.car;
     diag.set("player", { x: car.x, y: car.y, z: car.z, kmh: car.kmh, gear: car.gear });
   }
 
+  let post = null; // composer, attached after the first frame
   const loop = createLoop({
     fixedStep: 1 / 60,
     update,
@@ -249,11 +252,16 @@ async function boot() {
   stage("Ready", 100);
   document.getElementById("loading")?.classList.add("hidden");
   loop.start();
+  if (fxBits & (FX.POST | FX.BLOOM)) { // bloom needs the composer, so it implies it
+    createPost({ renderer, scene, camera, tier, bits: fxBits })
+      .then((p) => { post = p; diag.set("fx", { bits: fxBits, ...p.info }); }, (err) => console.warn("post FX unavailable:", err));
+  }
 
   // expose hooks for the self-test and console debugging
   window.__game = {
     BUILD, tier, scene, camera, renderer, loop, chunks, roads, props,
-    sky, input, diag, camState, sound, economy, traffic, hud, menu, touch,
+    sky, input, diag, camState, sound, economy, traffic, hud, menu, touch, fxBits,
+    get post() { return post; },
     get driver() { return driver; },
     get car() { return driver.car; },
     get assembly() { return driver.assembly; },

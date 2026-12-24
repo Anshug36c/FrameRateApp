@@ -7,7 +7,8 @@ Flags (URL query): `?q=low|mid|high` tier override · `?cam=free|drive`
 camera mode (`drive`|`free`; legacy `cinematic` = `drive`) · `?stats=1` HUD ·
 `?auto=0` disables attract autopilot · `?audio=0` mutes engine audio ·
 `?traffic=0` no traffic · `?touch=1|0` force touch controls on/off ·
-(`?fx=` reserved for M6).
+`?fx=N` post FX bitmask (M6): 1 bloom (implies composer) · 2 composer path (HDR, MSAA, output pass) · 4 wet road.
+Default 7 on mid/high, 0 on low.
 
 ## src/core/loop.js
 ```js
@@ -211,7 +212,7 @@ Hold buttons: ◀ ▶ BRAKE GAS HAND NITRO. Tap buttons: CAM MENU.
 
 ## src/world/roadmesh.js
 ```js
-addRoadMeshes(scene, roads)    // six layers, one draw call each
+addRoadMeshes(scene, roads, { wet })   // six layers, one draw call each; wet = darker, glossier carriageway (roughness 0.26)
 ```
 
 ## src/core/selftest-m5.js
@@ -243,6 +244,23 @@ createSky(renderer, scene) → {
 ```
 Two materials share uniforms: display (tonemapped) + env (raw, for PMREM).
 Golden-hour default: el 0.24 rad, az 3.7 rad.
+
+## src/render/post.js
+```js
+FX = { BLOOM: 1, POST: 2, WET: 4 }
+parseFx(search, tier) → bits                 // ?fx=0..7, else 7 (mid/high) or 0 (low)
+createPost({ renderer, scene, camera, tier, bits }) → Promise<{
+  render(),                                  // resets renderer.info once, then composer.render()
+  resize(),                                  // also bound to window resize
+  info: { hdr, samples, bloom },
+  dispose()
+}>
+```
+Loads `three/addons/postprocessing/*` by dynamic import (10 files, ~15 KB gz) after
+the first frame. Composer target is HalfFloat HDR with 4× MSAA on mid/high (8-bit
+fallback when EXT_color_buffer_float is missing). Bloom: strength 0.32, radius 0.45,
+threshold 0.88. `renderer.info.autoReset` is set to false while the composer runs,
+so `diag` draw counts cover every pass.
 
 ## src/render/shadows.js
 ```js
@@ -300,6 +318,7 @@ Boots the scene, exposes `window.__game`:
 { BUILD, tier, scene, camera, renderer, loop, chunks, roads, props, sky, input,
   diag, camState, sound, economy, traffic, hud, menu, touch,
   driver, car, assembly, profile, attract, spawn,      // getters follow the live driver
+  fxBits, post,                                        // ?fx bitmask · post = composer or null until attached
   step(n), tick(n), teleport(x, z) }
 ```
 Fixed step 1/60 s; the car integrates at 240 Hz inside each step. The attract
