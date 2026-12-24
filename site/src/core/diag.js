@@ -59,7 +59,7 @@ export function createDiag({ renderer, scene, tier, build }) {
       programs: r.programs ? r.programs.length : 0,
       heapMB: +heapMB.toFixed(1),
       chunks: { ...info.chunks },
-      vehicles: 0, // M4+
+      vehicles: info.vehicles ?? 0,
       player: info.player,
       seed: info.seed,
       flags: info.flags,

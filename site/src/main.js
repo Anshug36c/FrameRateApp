@@ -1,5 +1,5 @@
 // VALEMOOR entry point: boot sequence, scene wiring, camera, main loop.
-// M1–M3 scope: renderer + sky/IBL + terrain streaming + road network + props.
+// M4 scope: + vehicle (procedural body, 240 Hz physics, chase cam, audio).
 import * as THREE from "three";
 import { createLoop } from "./core/loop.js";
 import { createInput } from "./core/input.js";
@@ -12,10 +12,16 @@ import { initTerrain, heightAt, getTerrainSeed } from "./world/terrain.js";
 import { createChunks } from "./world/chunks.js";
 import { buildRoads } from "./world/roads.js";
 import { createProps } from "./world/props.js";
+import { createCar, stepCar, alignCar, resetCar } from "./vehicle/physics.js";
+import { buildCar, syncCarMesh } from "./vehicle/body.js";
+import { DEFAULT_CAR } from "./vehicle/fleet.js";
+import { createAttract } from "./vehicle/attract.js";
+import { createEngineAudio } from "./audio/engine.js";
 import { runSelfTests } from "./core/selftest.js";
 
-const BUILD = "m3.1";
+const BUILD = "m4.1";
 const SEED = 20261224;
+const IDLE = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0 };
 
 const stageEl = document.getElementById("load-stage");
 const barEl = document.getElementById("load-bar");
@@ -109,11 +115,26 @@ async function boot() {
     roadMeshes.push(mesh);
   });
 
-  // ---- camera rig (cinematic spline + free-fly) ---------------------------
+  // ---- vehicle (M4) -------------------------------------------------------
+  stage("Assembling vehicle…", 74);
+  const profile = DEFAULT_CAR;
+  const assembly = buildCar(profile);
+  scene.add(assembly.group);
+  const spawnT = 0.08;
+  const sp = roads.curve.getPointAt(spawnT);
+  const sp2 = roads.curve.getPointAt((spawnT + 0.01) % 1);
+  const spawn = { x: sp.x, z: sp.z, h: Math.atan2(sp2.z - sp.z, sp2.x - sp.x) };
+  const car = createCar(profile, spawn.x, spawn.z, spawn.h);
+  alignCar(car, heightAt);
+  syncCarMesh(car, assembly);
+  const attract = createAttract(roads.centreline);
+
+  // ---- camera rig (chase + free-fly) -------------------------------------
   const storedMode = localStorage.getItem("valemoor.cam");
-  const startMode = params.get("cam") ||
-    (storedMode === "free" || storedMode === "cinematic" ? storedMode : "cinematic");
-  const rig = createCameraRig({ roads, startMode });
+  const startMode = window.__SELFTEST__ ? "drive" : params.get("cam") ||
+    (storedMode === "free" || storedMode === "drive" || storedMode === "cinematic"
+      ? storedMode : "drive");
+  const rig = createCameraRig({ camera, startMode });
   const camState = rig.camState;
 
   // ---- input --------------------------------------------------------------
@@ -122,30 +143,71 @@ async function boot() {
     onAction(action) {
       if (action === "camera") rig.toggleMode();
       if (action === "reset") {
-        camState.t = 0.08;
-        camState.speed = 16;
+        resetCar(car, spawn.x, spawn.z, spawn.h);
+        alignCar(car, heightAt);
+        rig.reSnap();
       }
       if (action === "hud") document.getElementById("hud")?.classList.toggle("hidden");
     },
   });
 
+  // ---- audio (starts on first gesture — autoplay policy) ------------------
+  const audio = createEngineAudio({ enabled: params.get("audio") !== "0" });
+  const startAudio = () => {
+    audio.start();
+    window.removeEventListener("pointerdown", startAudio);
+    window.removeEventListener("keydown", startAudio);
+  };
+  window.addEventListener("pointerdown", startAudio);
+  window.addEventListener("keydown", startAudio);
+
   // ---- diagnostics --------------------------------------------------------
   const diag = createDiag({ renderer, scene, tier, build: BUILD });
   diag.set("seed", getTerrainSeed());
-  diag.set("flags", { cam: camState.mode, q: params.get("q") || "auto" });
+  diag.set("vehicles", 1);
+  diag.set("flags", {
+    cam: camState.mode, q: params.get("q") || "auto",
+    auto: params.get("auto") !== "0" ? "on" : "off",
+  });
 
   // ---- loop ---------------------------------------------------------------
   const alphaPos = new THREE.Vector3();
   let prevPos = camState.pos.clone();
 
   const _target = new THREE.Vector3();
+  const _carPos = new THREE.Vector3();
+  const autoOn = params.get("auto") !== "0";
 
   function update(dt) {
     input.update();
-    rig.update(dt, input.consumeLook(), input.actions);
-    chunks.update(camState.pos.x, camState.pos.z, 6); // ≤6 ms per frame
+    const look = input.consumeLook();
+    const a = input.actions;
+    const human = a.throttle > 0 || a.brake > 0 || a.steer !== 0 || a.handbrake > 0;
+
+    let drive = a;
+    if (camState.mode === "drive") {
+      attract.noteInput(human, dt);
+      if (autoOn && !human && attract.idle > 4) {
+        drive = attract.compute(car);
+        if (drive.lost) { // wandered off the network: respawn on the centreline
+          const p = attract.poseAt();
+          resetCar(car, p.x, p.z, p.h);
+          drive = IDLE;
+        }
+      }
+      stepCar(car, drive, dt);
+    } else {
+      stepCar(car, IDLE, dt); // parked while free-flying
+    }
+    alignCar(car, heightAt);
+    syncCarMesh(car, assembly);
+
+    rig.update(dt, look, a, car);
+    chunks.update(car.x, car.z, 6); // ≤6 ms per frame
     sky.update();
-    shadows.follow(camState.pos);
+    _carPos.set(car.x, car.y, car.z);
+    shadows.follow(_carPos);
+    audio.update(car.rpm, drive.throttle, car.speed, car.slip, profile.cylinders);
   }
 
   function render(alpha) {
@@ -161,8 +223,8 @@ async function boot() {
     renderer.render(scene, camera);
     diag.set("chunks", chunks.stats());
     diag.set("player", {
-      x: camera.position.x, y: camera.position.y, z: camera.position.z,
-      kmh: camState.kmh, gear: 0,
+      x: car.x, y: car.y, z: car.z,
+      kmh: car.kmh, gear: car.gear,
     });
   }
 
@@ -177,9 +239,10 @@ async function boot() {
     },
   });
 
-  // warm the world around the camera before the first frame
+  // warm the world around the car before the first frame
   stage("Compiling shaders…", 92);
-  chunks.update(camState.pos.x, camState.pos.z, 1500);
+  chunks.update(car.x, car.z, 1500);
+  rig.reSnap();
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
   renderer.render(scene, camera);
 
@@ -190,7 +253,9 @@ async function boot() {
   // expose hooks for the self-test and console debugging
   window.__game = {
     BUILD, tier, scene, camera, renderer, loop, chunks, roads, props,
-    sky, input, diag, camState,
+    sky, input, diag, camState, car, assembly, attract, audio, profile,
+    spawn,
+    phys: { createCar, stepCar, resetCar, alignCar },
     step(n) {
       for (let i = 0; i < n; i++) {
         update(1 / 60);
@@ -201,8 +266,12 @@ async function boot() {
       for (let i = 0; i < n; i++) update(1 / 60);
     },
     teleport(x, z) {
+      resetCar(car, x, z, car.heading);
+      alignCar(car, heightAt);
+      syncCarMesh(car, assembly);
       camState.pos.set(x, heightAt(x, z) + 30, z);
       prevPos.copy(camState.pos);
+      rig.reSnap();
       chunks.update(x, z, 1500);
     },
   };

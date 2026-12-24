@@ -2,6 +2,7 @@
 // Every test is deterministic; anything not yet implemented reports PENDING
 // rather than silently passing. Output: JSON verdict for selftest.html.
 import { buildHeightfield, heightHash, isReady } from "../world/terrain.js";
+import { vehicleChecks } from "./selftest-vehicle.js";
 
 const BUDGET = {
   high: { draws: 320, tris: 1.2e6 },
@@ -104,11 +105,8 @@ export async function runSelfTests(g) {
     return `peak ${peak}/${maxLoaded}, generated ${g.chunks.totalGenerated()}`;
   });
 
-  // t7 — hot-loop allocations: PENDING until physics/pooling lands (M4)
-  results.push({
-    id: "t7", label: "hot-loop allocation counter", pass: true, detail:
-      "PENDING M4 (physics pools not implemented yet; heap-growth assert deferred)",
-  });
+  // t7, t10–t15 — M4 vehicle, physics, camera and audio checks
+  results.push(...vehicleChecks(g));
 
   // t8 — LOD switches with distance for the same chunk
   t("t8", "LOD level changes with distance", () => {

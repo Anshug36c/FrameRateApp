@@ -1,64 +1,71 @@
-// Camera rig: cinematic spline follow (default) + free-fly, with mouse orbit.
-// Owns camState; persists the mode to localStorage so a reload keeps it.
+// Camera rig: chase cam behind the player car (default, "drive") + free-fly.
+// Spec P.4 pass 9: spring follow, speed-driven FOV 58→70, terrain clearance.
+// Owns camState; persists the mode to localStorage (legacy "cinematic" → drive).
 import * as THREE from "three";
 import { heightAt } from "../world/terrain.js";
 
-const UP = new THREE.Vector3(0, 1, 0);
-
-export function createCameraRig({ roads, startMode = "cinematic" }) {
+export function createCameraRig({ camera, startMode = "drive" }) {
+  const mode = startMode === "cinematic" ? "drive" : startMode;
   const camState = {
-    mode: startMode,
-    t: 0.08, // spline position
-    pos: new THREE.Vector3(0, 40, 200),
+    mode,
+    pos: new THREE.Vector3(),
     look: new THREE.Vector3(),
-    baseLook: new THREE.Vector3(), // cinematic target before mouse orbit
     orbitYaw: 0,
     orbitPitch: 0,
     yaw: 0.6, // free-fly orientation
     pitch: 0.18,
-    dist: 14, // chase distance
-    speed: 16, // m/s along the spline
+    dist: 8, // chase distance (m), grows with speed
+    speed: 0,
     kmh: 0,
     freeVel: new THREE.Vector3(),
   };
 
-  const _ahead = new THREE.Vector3();
-  const _side = new THREE.Vector3();
-  const _off = new THREE.Vector3();
   const _fwd = new THREE.Vector3();
   const _rgt = new THREE.Vector3();
+  const _up = new THREE.Vector3(0, 1, 0);
+  const _desired = new THREE.Vector3();
+  const _lookOff = new THREE.Vector3();
+  let snapped = false;
+  let lastFov = camera.fov;
 
-  function cinematic(dt) {
-    const curve = roads.curve;
-    const len = roads.length;
-    camState.t = (camState.t + (camState.speed * dt) / len) % 1;
-    const p = curve.getPointAt(camState.t);
-    const a = curve.getPointAt((camState.t + 0.012) % 1);
-    _ahead.subVectors(a, p).normalize();
-    _side.crossVectors(_ahead, UP).normalize();
-    // chase view: behind and above, looking slightly ahead of the car slot
-    camState.pos.copy(p)
-      .addScaledVector(_ahead, -camState.dist)
-      .addScaledVector(UP, 4.6 + Math.sin(performance.now() * 0.0011) * 0.15);
-    camState.pos.y = Math.max(camState.pos.y, heightAt(camState.pos.x, camState.pos.z) + 2.2);
-    camState.baseLook.copy(p).addScaledVector(_ahead, 9).addScaledVector(UP, 1.4);
-    camState.kmh = camState.speed * 3.6;
-  }
+  /** Chase cam: spring-damped position, orbit-offset look, terrain clamp. */
+  function driveChase(dt, look, car) {
+    const speed = Math.abs(car.speed);
+    camState.kmh = car.kmh;
+    const yaw0 = car.heading + camState.orbitYaw;
+    const fx = Math.cos(yaw0);
+    const fz = Math.sin(yaw0);
+    const dist = 7.2 + Math.min(7, speed * 0.13);
 
-  /** Apply accumulated mouse orbit offsets to the cinematic base target. */
-  function applyOrbit() {
-    _off.subVectors(camState.baseLook, camState.pos);
-    const len = _off.length();
-    if (len < 1e-4) {
-      camState.look.copy(camState.baseLook);
-      return;
+    _desired.set(
+      car.x - fx * dist,
+      car.y + 2.7 + speed * 0.012,
+      car.z - fz * dist
+    );
+    // ground clearance for the camera itself
+    const ground = heightAt(_desired.x, _desired.z) + 1.6;
+    if (_desired.y < ground) _desired.y = ground;
+
+    if (!snapped) {
+      camState.pos.copy(_desired);
+      snapped = true;
+    } else {
+      const kPos = 1 - Math.exp(-5.5 * dt);
+      camState.pos.lerp(_desired, kPos);
     }
-    const yaw = Math.atan2(_off.z, _off.x) + camState.orbitYaw;
-    let pitch = Math.asin(Math.max(-1, Math.min(1, _off.y / len))) + camState.orbitPitch;
-    pitch = Math.max(-1.4, Math.min(1.4, pitch));
-    _off.set(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw))
-      .multiplyScalar(len);
-    camState.look.copy(camState.pos).add(_off);
+
+    // look target: car + forward lead, orbit pitch lifts/lowers it
+    const lead = 4.5 + speed * 0.07;
+    _lookOff.set(fx * lead, 1.25 + Math.tan(camState.orbitPitch) * lead, fz * lead);
+    camState.look.set(car.x, car.y, car.z).add(_lookOff);
+
+    // speed → FOV (spec: 58 idle → 70 flat out)
+    const fov = 58 + Math.min(1, speed / 58) * 12;
+    if (Math.abs(fov - lastFov) > 0.05) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+      lastFov = fov;
+    }
   }
 
   function freeFly(dt, look, actions) {
@@ -69,7 +76,7 @@ export function createCameraRig({ roads, startMode = "cinematic" }) {
       Math.sin(camState.pitch),
       Math.cos(camState.pitch) * Math.sin(camState.yaw)
     );
-    _rgt.crossVectors(_fwd, UP).normalize();
+    _rgt.crossVectors(_fwd, _up).normalize();
     const boost = actions.nitro ? 3 : 1;
     camState.freeVel
       .copy(_fwd).multiplyScalar((actions.throttle - actions.brake) * 90 * boost)
@@ -82,28 +89,34 @@ export function createCameraRig({ roads, startMode = "cinematic" }) {
     camState.pos.y = Math.max(ground + 1.6, Math.min(600, camState.pos.y));
     camState.look.copy(camState.pos).add(_fwd);
     camState.kmh = camState.freeVel.length() * 3.6;
+    if (lastFov !== 62) {
+      camera.fov = 62;
+      camera.updateProjectionMatrix();
+      lastFov = 62;
+    }
   }
 
-  function update(dt, look, actions) {
-    if (camState.mode === "cinematic") {
-      cinematic(dt);
-      camState.orbitYaw -= look.dx * 0.0022;
-      camState.orbitPitch = Math.max(-0.6, Math.min(0.8, camState.orbitPitch + look.dy * 0.0022));
-      applyOrbit();
+  function update(dt, look, actions, car) {
+    if (camState.mode === "drive" && car) {
+      camState.orbitYaw -= look.dx * 0.003;
+      camState.orbitPitch = Math.max(-0.5, Math.min(0.7, camState.orbitPitch + look.dy * 0.003));
+      driveChase(dt, look, car);
     } else {
       freeFly(dt, look, actions);
     }
   }
 
   function toggleMode() {
-    camState.mode = camState.mode === "free" ? "cinematic" : "free";
+    camState.mode = camState.mode === "free" ? "drive" : "free";
     localStorage.setItem("valemoor.cam", camState.mode);
+    snapped = false; // re-snap when returning to chase
     if (camState.mode === "free") {
       camState.freeVel.set(0, 0, 0);
       camState.yaw = Math.atan2(
         camState.look.z - camState.pos.z,
         camState.look.x - camState.pos.x
       );
+      camState.pitch = 0;
     } else {
       camState.orbitYaw = 0;
       camState.orbitPitch = 0;
@@ -111,5 +124,13 @@ export function createCameraRig({ roads, startMode = "cinematic" }) {
     return camState.mode;
   }
 
-  return { camState, update, toggleMode };
+  return {
+    camState,
+    update,
+    toggleMode,
+    /** Force the next drive-mode frame to snap instead of spring. */
+    reSnap() {
+      snapped = false;
+    },
+  };
 }
