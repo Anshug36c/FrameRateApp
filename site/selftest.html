@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VALEMOOR — selftest</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { background:#0b0e12; color:#b9e5c8; font-family:ui-monospace,monospace;
+         padding:24px; font-size:13px; }
+  h1 { color:#e8eaed; font-size:16px; margin-bottom:4px; }
+  p.hint { color:#9aa3ad; margin-bottom:16px; }
+  pre { white-space:pre-wrap; word-break:break-word; }
+  canvas { display:none; }
+  #loading, #fatal, #hud, #disclaimer { display:none !important; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js" } }
+</script>
+</head>
+<body>
+<h1>VALEMOOR selftest</h1>
+<p class="hint">Runs the P.9 assertion suite in a real WebGL context. Title becomes PASS or FAIL.</p>
+<canvas id="view"></canvas>
+<div id="loading"><p id="load-stage"></p><div class="bar"><div id="load-bar"></div></div></div>
+<div id="fatal"><p id="fatal-msg"></p></div>
+<div id="hud"><pre id="stats"></pre></div>
+<footer id="disclaimer"></footer>
+<pre id="out">running…</pre>
+<script>window.__SELFTEST__ = true;</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "three",
+  "version": "0.188.0",
+  "type": "module",
+  "main": "three.module.js",
+  "module": "three.module.js",
+  "exports": {
+    ".": "./three.module.js"
+  },
+  "license": "MIT",
+  "description": "Vendored three.js build (see LICENSE-three.txt)"
+}
