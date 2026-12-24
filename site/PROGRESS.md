@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last status block: 2026-12-24 · build `m6.0` · branch `arena/583f0adc-framerateapp`
+Last status block: 2026-12-24 · build `m7.0` · branch `arena/583f0adc-framerateapp`
 
 ## Milestones
 
@@ -23,6 +23,12 @@ Last status block: 2026-12-24 · build `m6.0` · branch `arena/583f0adc-framerat
       road material, `PCFShadowMap` (the removed PCFSoft fell back with a warning on
       every boot). Not done: height fog, two-cascade CSM, SSAO, time-of-day,
       Worker chunks (see Deviations and Next step).
+
+- [x] **M7** rotation: camera aspect now follows the window (it never did
+      before), portrait FOV fit (≥65° horizontal, ≤110° vertical), rotate prompt
+      for upright phones, portrait and short-landscape control layouts. Visual:
+      colour grade pass (split tone, S-curve, vignette) behind `?fx=8`, guarded
+      by a runtime shader compile.
 
 ## Verification
 
@@ -59,6 +65,18 @@ the UI modules; the 3D path is only covered by the modules it imports.
 - **Esc double-toggle.** The menu closed itself on its own keydown and the
   global pause action reopened it. Esc now goes through one path.
 - **Unused variables** removed from `chunks.js` (M2) and `traffic.js`.
+
+## M7 verification
+
+| Check | Result |
+|---|---|
+| node suite | ALL PASS — 94 (67 earlier + 27 M7: orientation, fit, rotate rule, fx flags, grade GLSL/uniform match, shader guard) |
+| DOM suite (jsdom) | ALL PASS — 58 (53 + 5 rotate-prompt checks) |
+| Boot smoke, 5 variants | ALL PASS — adds b11 portrait re-fit, b12 landscape restore, b13 grade attach |
+| Lint, syntax, line cap | clean; max 300 lines (`main.js`, at the cap) |
+
+Real bug found by the rotation check: the camera aspect was set once at boot, so
+after rotating the view stretched and the car could leave the frame.
 
 ## Bugs found and fixed in M6
 
@@ -116,7 +134,13 @@ longer on disk in this workspace. M5 was built from the scope recorded in the
 build notes (traffic, HUD/menus, touch, economy), not from the spec's written
 M5 acceptance numbers. Re-check those against the spec before calling M5 done.
 
-## Next step
+## Next step (after M7)
+
+Still open, unchanged from M6: height fog, two-cascade CSM, SSAO, time-of-day.
+New in M7: the grade shader and the portrait FOV need a look on a real GPU. The
+request count (45 vs cap 22) is still the blocking decision.
+
+## Next step (superseded)
 
 M6 is partly done: post FX, wet road, PCF fix. Still open:
 

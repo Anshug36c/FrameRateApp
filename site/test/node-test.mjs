@@ -166,5 +166,7 @@ await (await import("./vehicle-section.mjs")).runVehicleSection({ ok, THREE, ter
 
 await (await import("./m5-section.mjs")).runM5Section({ ok, THREE, road });
 
+await (await import("./m7-section.mjs")).runM7Section({ ok });
+
 console.log(`\n${fail === 0 ? "ALL PASS" : "FAILURES"}: ${pass} passed, ${fail} failed\n`);
 process.exit(fail === 0 ? 0 : 1);

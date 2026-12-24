@@ -3,6 +3,7 @@
 // Owns camState; persists the mode to localStorage (legacy "cinematic" → drive).
 import * as THREE from "three";
 import { heightAt } from "../world/terrain.js";
+import { fitVfov } from "./screen.js";
 
 export function createCameraRig({ camera, startMode = "drive" }) {
   const mode = startMode === "cinematic" ? "drive" : startMode;
@@ -26,7 +27,15 @@ export function createCameraRig({ camera, startMode = "drive" }) {
   const _desired = new THREE.Vector3();
   const _lookOff = new THREE.Vector3();
   let snapped = false;
-  let lastFov = camera.fov;
+  let lastFov = -1; // -1 forces the first FOV write (and re-fit after a resize)
+  let aspect = camera.aspect || 1;
+
+  // Writes the base FOV, fitted to the current aspect (portrait widens it).
+  function applyFov(base) {
+    camera.fov = fitVfov(base, aspect);
+    camera.updateProjectionMatrix();
+    lastFov = base;
+  }
 
   /** Chase cam: spring-damped position, orbit-offset look, terrain clamp. */
   function driveChase(dt, look, car) {
@@ -61,11 +70,7 @@ export function createCameraRig({ camera, startMode = "drive" }) {
 
     // speed → FOV (spec: 58 idle → 70 flat out)
     const fov = 58 + Math.min(1, speed / 58) * 12;
-    if (Math.abs(fov - lastFov) > 0.05) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-      lastFov = fov;
-    }
+    if (Math.abs(fov - lastFov) > 0.05) applyFov(fov);
   }
 
   function freeFly(dt, look, actions) {
@@ -89,11 +94,7 @@ export function createCameraRig({ camera, startMode = "drive" }) {
     camState.pos.y = Math.max(ground + 1.6, Math.min(600, camState.pos.y));
     camState.look.copy(camState.pos).add(_fwd);
     camState.kmh = camState.freeVel.length() * 3.6;
-    if (lastFov !== 62) {
-      camera.fov = 62;
-      camera.updateProjectionMatrix();
-      lastFov = 62;
-    }
+    if (lastFov !== 62) applyFov(62);
   }
 
   function update(dt, look, actions, car) {
@@ -131,6 +132,13 @@ export function createCameraRig({ camera, startMode = "drive" }) {
     /** Force the next drive-mode frame to snap instead of spring. */
     reSnap() {
       snapped = false;
+    },
+    /** Call on every resize or rotation: updates the projection and re-fits the FOV. */
+    setAspect(a) {
+      aspect = a;
+      camera.aspect = a;
+      lastFov = -1;
+      camera.updateProjectionMatrix();
     },
   };
 }

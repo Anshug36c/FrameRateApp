@@ -198,6 +198,40 @@ check("b10", "wet-road flag reaches the road material", () => {
   if (wet ? !(r < 0.4) : !(r > 0.6)) throw new Error(`roughness ${r} with wet=${wet}`);
   return `roughness ${r.toFixed(2)} (wet ${wet})`;
 });
+// rotation: resize to a phone held upright, then back to landscape
+const setSize = (w, h) => {
+  W.innerWidth = w; W.innerHeight = h;
+  globalThis.innerWidth = w; globalThis.innerHeight = h;
+  W.dispatchEvent(new W.Event("resize"));
+};
+check("b11", "rotation: portrait phone re-fits the camera aspect and FOV", () => {
+  if (!g) throw new Error("no game");
+  setSize(390, 844);
+  g.step(2);
+  const cam = g.camera;
+  if (Math.abs(cam.aspect - 390 / 844) > 1e-6) throw new Error(`aspect ${cam.aspect}`);
+  if (!(cam.fov > 100 && cam.fov <= 110)) throw new Error(`fov ${cam.fov.toFixed(1)} not in (100,110]`);
+  if (W.document.documentElement.dataset.orient !== "portrait") throw new Error("data-orient not portrait");
+  return `aspect ${cam.aspect.toFixed(2)}, fov ${cam.fov.toFixed(1)}°, data-orient portrait`;
+});
+check("b12", "rotation: back to landscape restores the spec FOV band", () => {
+  if (!g) throw new Error("no game");
+  setSize(1280, 720);
+  g.step(2);
+  const cam = g.camera;
+  if (Math.abs(cam.aspect - 1280 / 720) > 1e-6) throw new Error(`aspect ${cam.aspect}`);
+  if (!(cam.fov >= 57.9 && cam.fov <= 70.1)) throw new Error(`fov ${cam.fov.toFixed(1)} outside 58–70`);
+  if (W.document.documentElement.dataset.orient !== "landscape") throw new Error("data-orient not landscape");
+  return `aspect ${cam.aspect.toFixed(2)}, fov ${cam.fov.toFixed(1)}°`;
+});
+check("b13", "grade pass attaches with the default fx bits (mid/high)", () => {
+  if (!g) throw new Error("no game");
+  if (!g.post) return "skipped: no composer for this variant";
+  const want = (g.fxBits & 8) !== 0;
+  if (!!g.post.info.grade !== want) throw new Error(`grade ${g.post.info.grade}, fx ${g.fxBits}`);
+  if (want && !g.post.grade?.uniforms?.uWarm) throw new Error("grade pass has no uniforms");
+  return want ? "grade on (fx bit 8)" : "grade off";
+});
 check("b8", "no uncaught console errors during boot", () => {
   const relevant = consoleErrors.filter((m) => !/stub|GL/.test(m));
   if (relevant.length) throw new Error(relevant.length + " errors, first: " + relevant[0].slice(0, 160));

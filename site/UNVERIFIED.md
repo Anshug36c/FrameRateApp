@@ -13,6 +13,29 @@ listed here instead of being silently shipped as "done".
    modules, (c) accept the overrun and record the cap as changed. Gzip is fine
    (503 KB against 1 800 KB). **Needs your call.**
 
+## Added in M7 — check these first
+
+- **M7-1. Portrait FOV.** On a phone held upright the vertical FOV goes to about
+  108°. That keeps the horizontal view at 65°, but the top and bottom will look
+  stretched or fish-eyed. If it's too much, lower `minHfovDeg` in `core/screen.js`.
+- **M7-2. Colour grade look.** Warm highlights, cool shadows, S-curve and vignette
+  were chosen blind. Check the golden-hour target. Tune at runtime with
+  `__game.post.grade.uniforms`, or turn it off with `?fx=7`.
+- **M7-3. Grade shader on a GPU.** The runtime guard compiles the shader and drops
+  the grade on failure, so the scene won't go black. The stub GL cannot compile
+  GLSL, so the guard itself has only been tested with a fake context. Check the
+  console for `colour grade disabled`.
+- **M7-4. Rotation feel.** The camera re-fits right after a rotation, with no
+  animation. Check that the first frame after a rotate doesn't jump.
+- **M7-5. Rotate prompt.** Shown only on touch devices held upright, and it can be
+  dismissed for the session. Check the wording and that it doesn't block a phone
+  user who wants portrait.
+- **M7-6. Landscape lock not used.** Browsers only lock orientation in fullscreen,
+  and only on some platforms. The game adapts to either orientation instead of
+  forcing landscape.
+- **M7-7. Short-landscape layout.** The HUD and pad shrink below 500 px height.
+  Check that the steering and pedal buttons don't cover the road on a real phone.
+
 ## Needs a human with a GPU and a browser (highest priority first)
 
 2. **Look.** Exposure, sun (3.1), hemisphere fill (0.55), fog density (0.00135)

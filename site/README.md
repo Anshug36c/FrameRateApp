@@ -52,7 +52,7 @@ relative — do not introduce a leading `/`.
 | `?audio=0` | mute the procedural engine audio |
 | `?stats=1` | performance HUD (fps, frame p50/p95, draw calls, chunks) |
 | `?traffic=0` | no traffic cars |
-| `?fx=N` | post FX bitmask: 1 bloom (implies composer), 2 composer path (HDR, MSAA), 4 wet road. Default 7 on mid/high, 0 on low |
+| `?fx=N` | post FX bitmask: 1 bloom, 2 composer (HDR, MSAA), 4 wet road, 8 colour grade. 0–15. Default 15 on mid/high, 0 on low |
 | `?touch=1` / `?touch=0` | force on-screen touch controls on or off (default: on for touch screens) |
 
 Keys: `W`/`↑` throttle · `S`/`↓` brake/reverse · `A`/`D` steer · `Space`
@@ -62,6 +62,9 @@ handbrake · `Shift` nitro · mouse-drag orbit (chase) or look (free) ·
 
 Touch screens get on-screen buttons: ◀ ▶ steer, GAS, BRAKE, HAND, NITRO, plus
 CAM and MENU. Drag the background to orbit the camera.
+
+Rotate your phone freely. The view re-fits to portrait or landscape on the fly.
+Portrait phones get a "turn sideways" prompt, which can be dismissed.
 
 Progress (credits and garage) is saved in this browser only, under
 `valemoor.save`. Clearing site data resets it. Earn credits by driving
@@ -88,9 +91,9 @@ site/            the entire static game (uploaded to Pages as-is)
   UNVERIFIED.md  what needs human eyes, deferred to which milestone
 ```
 
-## Known limitations (M1–M6)
+## Known limitations (M1–M7)
 
-Post FX is bloom, MSAA and a wet road only (M6). Single shadow cascade; uniform fog; no weather or time of day. Traffic is
+Post FX is bloom, MSAA, a wet road and a colour grade (M6–M7). Single shadow cascade; uniform fog; no weather or time of day. Traffic is
 kinematic and drawn without wheels. Handling, sound and economy balance are
 tuned by numbers, not by driving. See `UNVERIFIED.md` for the full list.
 

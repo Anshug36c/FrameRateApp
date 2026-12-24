@@ -119,3 +119,43 @@ canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
   #drive-hud .speed span { font-size: 34px; }
   #drive-hud .rpm { width: 80px; }
 }
+
+/* ---- M7: rotation, portrait and landscape layouts ---------------------------- */
+#rotate {
+  position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 16px; padding: 24px;
+  text-align: center; background: rgba(6, 8, 10, 0.94);
+}
+#rotate.show { display: flex; }
+#rotate p { max-width: 280px; color: var(--dim); font-size: 15px; }
+#rotate button {
+  padding: 10px 16px; border-radius: 8px; border: 1px solid #2a333d;
+  background: #151a20; color: var(--fg); font: inherit; cursor: pointer;
+}
+#rotate .phone {
+  width: 46px; height: 78px; border: 3px solid var(--fg); border-radius: 9px;
+  animation: tilt 2.4s ease-in-out infinite;
+}
+@keyframes tilt {
+  0%, 25% { transform: rotate(0deg); }
+  55%, 80% { transform: rotate(90deg); }
+  100% { transform: rotate(0deg); }
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .tbtn { width: 60px; height: 60px; font-size: 11px; }
+  .tbtn.t-gas { width: 76px; height: 76px; }
+  .tbtn.t-cam, .tbtn.t-menu { width: 50px; height: 50px; font-size: 9px; }
+  #touch .right { max-width: 64vw; gap: 8px; }
+  #touch .left { gap: 8px; }
+  #touch .tgroup { bottom: 10px; }
+  #menu .panel { max-height: 88dvh; overflow: auto; width: min(92vw, 420px); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  /* short landscape phones: shrink the HUD and the pad, keep the view */
+  #drive-hud { bottom: 6px; right: 6px; padding: 4px 8px; }
+  #drive-hud .speed span { font-size: 26px; }
+  .tbtn { width: 56px; height: 56px; font-size: 10px; }
+  .tbtn.t-gas { width: 68px; height: 68px; }
+  #touch .tgroup { bottom: 6px; }
+  #menu .panel { max-height: 92dvh; overflow: auto; }
+}

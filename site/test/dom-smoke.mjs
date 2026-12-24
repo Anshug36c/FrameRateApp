@@ -201,5 +201,30 @@ for (const r of res) { console.log(r.pass ? "PASS" : "FAIL", r.id, r.label, "—
 
 }
 
+// ---- part 3: rotate prompt and orientation sync (M7) ----
+{
+  const { createOrient } = await import(pathToFileURL(path.join(SRC_DIR, "ui/orient.js")).href);
+  const d = new JSDOM(`<!doctype html><html><body><div id="rotate"></div></body></html>`, { url: "http://localhost/" });
+  const win = d.window, doc = win.document, rot = doc.getElementById("rotate");
+  win.matchMedia = (q) => ({ matches: /pointer: coarse/.test(q) }); // a touch device
+  win.innerWidth = 390; win.innerHeight = 844;
+  let last = null;
+  createOrient({ doc, win, onChange: (w, h) => { last = [w, h]; } });
+  ok(doc.documentElement.dataset.orient === "portrait" && rot.classList.contains("show"), "rotate: touch device held upright shows the prompt");
+  ok(last && last[0] === 390 && last[1] === 844, "rotate: onChange receives the current size");
+  rot.dispatchEvent(new win.Event("click"));
+  ok(!rot.classList.contains("show"), "rotate: 'Keep portrait' hides the prompt");
+  win.innerWidth = 844; win.innerHeight = 390;
+  win.dispatchEvent(new win.Event("resize"));
+  ok(doc.documentElement.dataset.orient === "landscape" && !rot.classList.contains("show"), "rotate: landscape sets data-orient and keeps the prompt hidden");
+
+  // a desktop window held tall must not nag: no touch, no prompt
+  const d2 = new JSDOM(`<!doctype html><html><body><div id="rotate"></div></body></html>`, { url: "http://localhost/" });
+  d2.window.matchMedia = () => ({ matches: false });
+  d2.window.innerWidth = 500; d2.window.innerHeight = 900;
+  createOrient({ doc: d2.window.document, win: d2.window, onChange: () => {} });
+  ok(!d2.window.document.getElementById("rotate").classList.contains("show"), "rotate: desktop portrait window shows no prompt");
+}
+
 console.log(fails === 0 ? "\nDOM SMOKE: ALL PASS" : `\nDOM SMOKE: ${fails} FAILED`);
 process.exit(fails ? 1 : 0);
