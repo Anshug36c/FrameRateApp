@@ -1,5 +1,5 @@
 // VALEMOOR entry point: boot sequence, scene wiring, main loop.
-// M5: traffic, HUD, menu/garage, economy, touch. M6: post FX behind ?fx= (lazy).
+// M5: traffic, HUD, menu/garage, economy, touch. M6: post FX (?fx=, lazy). M7: rotation, grade.
 import * as THREE from "three";
 import { createLoop } from "./core/loop.js";
 import { createInput } from "./core/input.js";
@@ -14,7 +14,8 @@ import { createChunks } from "./world/chunks.js";
 import { buildRoads } from "./world/roads.js";
 import { createProps } from "./world/props.js";
 import { addRoadMeshes } from "./world/roadmesh.js";
-import { parseFx, createPost, FX } from "./render/post.js";
+import { parseFx, createPost, FX, NEEDS_COMPOSER } from "./render/post.js";
+import { createOrient } from "./ui/orient.js";
 import { createDriver } from "./game/driver.js";
 import { createTraffic } from "./vehicle/traffic.js";
 import { createSound } from "./game/sound.js";
@@ -24,7 +25,7 @@ import { createMenu } from "./ui/menu.js";
 import { createTouch } from "./ui/touch.js";
 import { runSelfTests } from "./core/selftest.js";
 
-const BUILD = "m6.0";
+const BUILD = "m7.0";
 const SEED = 20261224;
 const TRAFFIC_BY_TIER = { high: 10, mid: 7, low: 4 };
 
@@ -118,6 +119,7 @@ async function boot() {
       ? storedMode : "drive");
   const rig = createCameraRig({ camera, startMode });
   const camState = rig.camState;
+  createOrient({ onChange: (w, h) => rig.setAspect(w / h) }); // rotation: aspect + FOV fit
 
   // ---- UI: HUD, pause menu/garage, touch ----------------------------------
   const hud = createHud();
@@ -252,7 +254,7 @@ async function boot() {
   stage("Ready", 100);
   document.getElementById("loading")?.classList.add("hidden");
   loop.start();
-  if (fxBits & (FX.POST | FX.BLOOM)) { // bloom needs the composer, so it implies it
+  if (fxBits & NEEDS_COMPOSER) {
     createPost({ renderer, scene, camera, tier, bits: fxBits })
       .then((p) => { post = p; diag.set("fx", { bits: fxBits, ...p.info }); }, (err) => console.warn("post FX unavailable:", err));
   }

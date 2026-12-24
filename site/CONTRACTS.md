@@ -7,8 +7,8 @@ Flags (URL query): `?q=low|mid|high` tier override · `?cam=free|drive`
 camera mode (`drive`|`free`; legacy `cinematic` = `drive`) · `?stats=1` HUD ·
 `?auto=0` disables attract autopilot · `?audio=0` mutes engine audio ·
 `?traffic=0` no traffic · `?touch=1|0` force touch controls on/off ·
-`?fx=N` post FX bitmask (M6): 1 bloom (implies composer) · 2 composer path (HDR, MSAA, output pass) · 4 wet road.
-Default 7 on mid/high, 0 on low.
+`?fx=N` post FX bitmask (M6–M7): 1 bloom · 2 composer (HDR, MSAA, output) · 4 wet road · 8 colour grade (0–15).
+Default 15 on mid/high, 0 on low. Bloom and grade imply the composer.
 
 ## src/core/loop.js
 ```js
@@ -326,3 +326,48 @@ autopilot drives until the first human input and resumes after 4 s idle. While
 the menu is open the simulation, traffic and engine sound are paused.
 Persists camera mode at `localStorage["valemoor.cam"]`. If `window.__SELFTEST__`
 is set (selftest.html), runs the suite and writes JSON into `#out`.
+
+## M7 — rotation, portrait/landscape, colour grade
+
+### src/core/screen.js (pure)
+```js
+orientationOf(w, h) → "portrait" | "landscape"            // square = landscape
+fitVfov(vfovDeg, aspect, { minHfovDeg=65, maxVfovDeg=110 }) → deg
+  // landscape (aspect ≥ 1): unchanged. Portrait: widens vertical FOV so the
+  // horizontal view is ≥ 65°, capped at 110° vertically.
+shouldShowRotate({ portrait, coarse, dismissed }) → boolean
+```
+
+### src/ui/orient.js
+```js
+createOrient({ doc?, win?, onChange(w, h) }) → { sync(), dismiss() }
+```
+Listens to `resize`, `orientationchange` (re-syncs 150 ms later for iOS) and
+`screen.orientation`. Sets `<html data-orient="portrait|landscape">`, shows `#rotate`
+on touch devices held upright, and calls `onChange` on every change. `main.js` wires
+`onChange` to `rig.setAspect(w / h)`.
+
+### src/core/camera.js (changed)
+- `setAspect(a)`: sets `camera.aspect`, re-fits FOV on the next frame. Before M7
+  the aspect was never updated after boot, so rotating stretched the image.
+- Every FOV write goes through `applyFov(base)` → `fitVfov(base, aspect)`.
+- Speed FOV (58→70) and free-fly FOV (62) are unchanged in landscape.
+
+### src/render/fx.js (pure)
+`FX = { BLOOM:1, POST:2, WET:4, GRADE:8 }`, `NEEDS_COMPOSER`, `parseFx(search, tier)`.
+`post.js` re-exports these.
+
+### src/render/grade.js
+- `GRADE_SHADER`: ShaderPass material. Uniforms `uWarm 0.1`, `uCool 0.07`,
+  `uContrast 0.1`, `uVignette 0.3`. Runs after the output pass, in display space.
+- `gradeCompiles(gl)`: compiles the vertex and fragment stages on the live context
+  with GLSL-3 prefixes. The grade pass is added only if both compile. A failure logs
+  `colour grade disabled` and leaves the scene un-graded instead of black.
+
+### post.js (changed)
+`createPost` returns `grade` (the ShaderPass, for runtime tuning) and
+`info.grade`. Tune with `__game.post.grade.uniforms.uWarm.value = 0.2`.
+
+### Test hooks
+`window.__game.fxBits`, `window.__game.post`, `document.documentElement.dataset.orient`.
+
