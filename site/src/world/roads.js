@@ -224,6 +224,9 @@ export function buildRoads(seed) {
     { s: HALF_W + 0.4, dy: 0.13 }, { s: HALF_W + 0.4, dy: -0.7 },
   ];
   const kerbL = kerbR.map((c) => ({ s: -c.s, dy: c.dy })).reverse();
+  // gravel shoulders (M8): sit just outside the kerb, inside the flattened road plateau
+  const shoulderR = [{ s: HALF_W + 0.4, dy: 0.04 }, { s: HALF_W + 1.2, dy: 0.04 }];
+  const shoulderL = shoulderR.map((c) => ({ s: -c.s, dy: c.dy })).reverse();
 
   const dash = (i) => i % 5 >= 3; // 9 m dash / 6 m gap at 3 m sampling
   const mk = (cross, skip) => merge([
@@ -238,6 +241,7 @@ export function buildRoads(seed) {
     mk(centreDash, dash), // 3 centre dashes
     mk(kerbR),       // 4 right kerb
     mk(kerbL),       // 5 left kerb
+    merge([mk(shoulderR), mk(shoulderL)]), // 6 gravel shoulders (both sides)
   ];
 
   const length = loop.getLength() + spur.getLength();

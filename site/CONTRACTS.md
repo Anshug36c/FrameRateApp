@@ -212,7 +212,7 @@ Hold buttons: ◀ ▶ BRAKE GAS HAND NITRO. Tap buttons: CAM MENU.
 
 ## src/world/roadmesh.js
 ```js
-addRoadMeshes(scene, roads, { wet })   // six layers, one draw call each; wet = darker, glossier carriageway (roughness 0.26)
+addRoadMeshes(scene, roads, { wet })   // seven layers, one draw call each; wet = darker, glossier carriageway (roughness 0.26); shoulder = gravel
 ```
 
 ## src/core/selftest-m5.js
@@ -243,6 +243,9 @@ createSky(renderer, scene) → {
 }
 ```
 Two materials share uniforms: display (tonemapped) + env (raw, for PMREM).
+M8: value-noise clouds on the upper dome, lit toward the sun, plus a wider sun glow.
+The cloud shader is checked with `shaderCompiles` (glcheck.js); on failure it falls back to
+the plain gradient (FRAG_PLAIN) and logs `shader disabled:`.
 Golden-hour default: el 0.24 rad, az 3.7 rad.
 
 ## src/render/post.js
@@ -278,7 +281,8 @@ buildHeightfield(seed) → Float32Array(COARSE²)   // pure, deterministic
 heightAt(x, z) → number              // coarse + detail + road blend
 baseHeight(x, z) → number            // pre-road (for spline elevation)
 normalAt(x, z, out?) → Vector3
-colorAt(h, ny, x, z, out) → Color
+colorAt(h, ny, x, z, out) → Color   // M8 ground cover: forest floor, meadow, dry patches, valley soil, rock, snow
+roadInfluenceAt(x, z) → 0..1         // raw road field, used by props for verge clearance
 heightHash() → string                // determinism probe (selftest t11)
 setRoadField({ res, cell, inf, hgt })  // called by roads.buildRoads
 getTerrainSeed(), isReady(), vnoise(x, z, s)
@@ -300,7 +304,7 @@ Radius: high 4 · mid/low 3. Geometry depends only on (cx, cz).
 ## src/world/roads.js
 ```js
 buildRoads(seed) → {
-  geometries: [road, edgeL, edgeR, dash, kerbR, kerbL],  // BufferGeometry[]
+  geometries: [road, edgeL, edgeR, dash, kerbR, kerbL, shoulder],  // BufferGeometry[] (M8: shoulder added)
   length: number, curve: CatmullRomCurve3, centreline: Vector3[]
 }
 ```
@@ -309,7 +313,10 @@ Layers are world-space, one draw call each; markings use polygonOffset.
 
 ## src/world/props.js
 ```js
-createProps({ scene, tier }) → { counts:{trees,rocks}, meshes:[] }
+createProps({ scene, tier }) → { counts:{trees,rocks,broad,conifer,shrub,rock}, meshes:[] }
+M8: broadleaf (trunk + canopy), conifer (trunk + 3 cone tiers) and shrubs, placed by
+altitude, slope and a clumped forest mask. Nothing is placed where road influence > 0.2.
+Caps per tier: broad 300/450/600, conifer 250/380/520, shrub 500/800/1100, rock 140/260 (low/mid/high).
 ```
 
 ## src/main.js (entry)

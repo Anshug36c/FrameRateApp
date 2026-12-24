@@ -76,7 +76,7 @@ console.log("\n[2] roads");
 let road;
 {
   road = roads.buildRoads(20261224);
-  ok(road.geometries.length === 6, "6 geometry layers (road/edges/dash/kerbs)");
+  ok(road.geometries.length === 7, "7 geometry layers (road/edges/dash/kerbs/shoulders)");
   ok(road.length > 4000 && road.length < 12000, `network length ${road.length.toFixed(0)} m`);
 
   let allFinite = true;
